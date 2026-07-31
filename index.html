@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logic Detectives: Sudoku & KenKen · Math Puzzles</title>
+<style>
+  :root{
+    --blue:#2f8fce; --teal:#8ed7d0; --coral:#f28b82; --orange:#f6c28b; --yellow:#ffe08a;
+    --purple:#8a6fd0; --green:#57bf87; --ink:#2b2b3a; --paper:#fffdf7; --good:#38b26b; --bad:#e2574c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;color:var(--ink);background:#e9eef3}
+  #stage{position:relative;width:100vw;height:100vh;overflow:hidden}
+  .slide{position:absolute;inset:0;display:none;flex-direction:column;padding:4vh 4.5vw 8.5vh;overflow:auto}
+  .slide.active{display:flex;animation:pop .35s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .frame{background:var(--paper);border-radius:26px;flex:1;padding:3vh 3.4vw;box-shadow:0 12px 30px rgba(0,0,0,.12);border:6px solid #fff;position:relative;display:flex;flex-direction:column;justify-content:center;gap:.35em}
+  .frame.hero{align-items:center;text-align:center}
+  .frame.top{justify-content:flex-start}
+  .slide::before{content:"";position:absolute;top:0;left:0;right:0;height:2vh;background:linear-gradient(90deg,var(--blue) 0 20%,var(--teal) 20% 40%,var(--coral) 40% 60%,var(--orange) 60% 80%,var(--yellow) 80% 100%)}
+  h1{font-size:clamp(26px,4.6vw,54px);margin:.05em 0 .1em;line-height:1.05}
+  h2{font-size:clamp(22px,3.4vw,38px);margin:.1em 0 .35em;color:var(--blue)}
+  p,li{font-size:clamp(15px,2.05vw,25px);line-height:1.45}
+  .big{font-size:clamp(18px,2.5vw,29px)}
+  .tag{display:inline-block;background:var(--yellow);color:#7a5b00;font-weight:bold;padding:.22em .8em;border-radius:999px;font-size:clamp(12px,1.55vw,18px);margin-bottom:.3em;align-self:flex-start}
+  .frame.hero .tag{align-self:center}
+  .muted{color:#7b7b8a}
+  .pill{background:#eef6fc;border:2px solid var(--blue);border-radius:16px;padding:.55em 1em;margin:.3em 0}
+  ul{margin:.25em 0 .25em 1.1em} li{margin:.3em 0}
+  .row{display:flex;gap:3vw;flex-wrap:wrap;align-items:center;justify-content:center}
+  .mid{display:flex;flex-direction:column;align-items:center}
+  .emoji{font-size:clamp(44px,9vw,110px)}
+  .two{display:flex;gap:3.5vw;flex-wrap:wrap;align-items:center;justify-content:center}
+  .two>div{flex:1;min-width:270px}
+  .note{background:#fff8e6;border-left:6px solid var(--orange);padding:.6em 1em;border-radius:10px;margin:.35em 0}
+  .badge{font-size:clamp(56px,11vw,130px)}
+  .kbd{display:inline-block;background:#eee;border:1px solid #ccc;border-radius:6px;padding:0 .4em;font-size:.8em;color:#555}
+  .confetti{position:fixed;width:10px;height:14px;top:-20px;z-index:50;pointer-events:none;border-radius:2px}
+  .steps li{margin:.4em 0}
+  /* grids */
+  .gwrap{display:flex;flex-direction:column;align-items:center;gap:.3em}
+  table.grid{border-collapse:collapse;margin:.2em auto;background:#fff}
+  table.grid td{padding:0;position:relative;width:clamp(38px,6.2vw,60px);height:clamp(38px,6.2vw,60px)}
+  .cellbox{width:clamp(38px,6.2vw,60px);height:clamp(38px,6.2vw,60px);display:flex;align-items:center;justify-content:center;
+    font-size:clamp(18px,3vw,32px);font-weight:bold;
+    border:1px solid #bcc4d0;box-sizing:border-box}
+  .cellbox.fixed{background:#e7eef6;color:#1e5c8a}
+  .cellbox input{width:100%;height:100%;border:none;text-align:center;font-size:inherit;font-weight:bold;font-family:inherit;background:#fff8e0;color:var(--ink);padding:0}
+  .cellbox input:focus{outline:3px solid var(--orange);outline-offset:-3px;background:#fff2c8}
+  .cellbox input.ok{background:#d9f4e3;color:var(--good)} .cellbox input.no{background:#fbdada;color:var(--bad)}
+  .tb{border-top:3px solid var(--ink)!important} .lb{border-left:3px solid var(--ink)!important}
+  .rb{border-right:3px solid var(--ink)!important} .bb{border-bottom:3px solid var(--ink)!important}
+  .cagelbl{position:absolute;top:1px;left:3px;font-size:clamp(10px,1.5vw,15px);font-weight:bold;color:#b23;line-height:1}
+  button.check{background:var(--blue);color:#fff;border:none;border-radius:14px;padding:.5em 1.2em;font-size:clamp(14px,1.9vw,21px);font-weight:bold;cursor:pointer;margin-top:.4em;box-shadow:0 4px 0 #1e6ea6}
+  button.check:active{transform:translateY(3px);box-shadow:none}
+  button.ghost{background:#fff;color:var(--blue);border:2px solid var(--blue);box-shadow:none}
+  .fb{font-weight:bold;margin-top:.35em;min-height:1.2em;font-size:clamp(15px,2.2vw,24px)}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+</style>
+</head>
+<body>
+<div style="position:fixed;top:0;left:0;height:5px;background:var(--good);z-index:30;transition:width .3s" id="prog"></div>
+<div id="stage"></div>
+<div id="bar" style="position:fixed;bottom:0;left:0;right:0;height:6.2vh;display:flex;align-items:center;gap:14px;padding:0 3vw;background:rgba(43,43,58,.92);color:#fff;z-index:20">
+  <button onclick="go(-1)">◀</button><span id="cnt">1 / 1</span><button onclick="go(1)">▶</button>
+  <div id="titlemini" style="flex:1;opacity:.85;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+  <span id="xp" style="background:var(--yellow);color:#7a5b00;font-weight:bold;padding:.3em .9em;border-radius:999px">⭐ XP: 0</span>
+</div>
+<style>
+#bar button{background:#3a3a52;color:#fff;border:none;border-radius:10px;width:44px;height:38px;font-size:20px;cursor:pointer}
+#bar button:hover{background:#4a4a6a}#cnt{font-weight:bold;min-width:66px;text-align:center}
+</style>
+
+<script>
+/* ---------- XP + feedback ---------- */
+let XP=0;
+function addXP(n){XP+=n;document.getElementById('xp').textContent='⭐ XP: '+XP;}
+function confetti(){const c=['#2f8fce','#8ed7d0','#f28b82','#f6c28b','#ffe08a','#38b26b','#8a6fd0'];
+ for(let i=0;i<40;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'vw';d.style.background=c[i%c.length];document.body.appendChild(d);const t=1400+Math.random()*1200;d.animate([{top:'-20px',opacity:1},{top:'100vh',opacity:.9}],{duration:t,easing:'ease-in'});setTimeout(()=>d.remove(),t);}}
+function feedback(el,ok,mo,mn){el.className='fb '+(ok?'ok':'no');el.textContent=ok?(mo||'✔ Correct!'):(mn||'✘ Not yet, check again!');}
+
+const SUD={}, KEN={};
+
+/* ---------- Sudoku widget ---------- */
+function sudoku(id,n,br,bc,givens,sol,reward){
+  SUD[id]={n,sol,reward};
+  let h='<div class="gwrap"><table class="grid"><tbody>';
+  for(let r=0;r<n;r++){h+='<tr>';for(let c=0;c<n;c++){
+    let cls='cellbox';
+    if(r%br===0)cls+=' tb'; if(c%bc===0)cls+=' lb';
+    if((c+1)%bc===0||c===n-1)cls+=' rb'; if((r+1)%br===0||r===n-1)cls+=' bb';
+    const key=r+'_'+c; const g=givens[key];
+    if(g!==undefined){h+='<td><div class="'+cls+' fixed">'+g+'</div></td>';}
+    else{h+='<td><div class="'+cls+'"><input id="'+id+'_'+r+'_'+c+'" inputmode="numeric" maxlength="1"></div></td>';}
+  }h+='</tr>';}
+  h+='</tbody></table>';
+  h+='<div><button class="check" onclick="checkSud(\''+id+'\')">Check ✓</button> <button class="check ghost" onclick="revealSud(\''+id+'\')">Show</button></div>';
+  h+='<div class="fb" id="'+id+'fb"></div></div>';
+  return h;
+}
+function checkSud(id){const d=SUD[id];let all=true,filled=true;
+  for(let r=0;r<d.n;r++)for(let c=0;c<d.n;c++){const inp=document.getElementById(id+'_'+r+'_'+c);if(!inp)continue;
+    const v=parseInt(inp.value,10);if(inp.value==='')filled=false;
+    if(v===d.sol[r][c])inp.className='ok';else{inp.className='no';all=false;}}
+  const fb=document.getElementById(id+'fb');
+  if(all&&filled){feedback(fb,true,'✔ Solved! Every row, column & box has 1 to '+d.n+'. +'+d.reward+' XP');confetti();addXP(d.reward);}
+  else if(!filled)feedback(fb,false,'','Fill every cell, then check.');
+  else feedback(fb,false,'','Some numbers repeat in a row, column or box.');}
+function revealSud(id){const d=SUD[id];for(let r=0;r<d.n;r++)for(let c=0;c<d.n;c++){const inp=document.getElementById(id+'_'+r+'_'+c);if(inp){inp.value=d.sol[r][c];inp.className='';}}}
+
+/* ---------- KenKen widget ---------- */
+// cages: [[op,target,[[r,c],...]],...]  op in '+','-','x','/','' (single)
+function kenken(id,n,cages,sol,reward){
+  KEN[id]={n,sol,reward};
+  const cageOf={}, order={};
+  cages.forEach((cg,ci)=>{cg[2].forEach(([r,c])=>{cageOf[r+'_'+c]=ci;});});
+  // label cell = top-most then left-most in each cage
+  const lbl={};
+  cages.forEach((cg,ci)=>{
+    let best=cg[2][0];for(const cell of cg[2]){if(cell[0]<best[0]||(cell[0]===best[0]&&cell[1]<best[1]))best=cell;}
+    const opsym={'+':'+','-':'−','x':'×','/':'÷','':''}[cg[0]];
+    lbl[best[0]+'_'+best[1]]=cg[1]+opsym;
+  });
+  let h='<div class="gwrap"><table class="grid"><tbody>';
+  for(let r=0;r<n;r++){h+='<tr>';for(let c=0;c<n;c++){
+    const ci=cageOf[r+'_'+c];let cls='cellbox';
+    // thick border if neighbour in different cage or edge
+    if(r===0||cageOf[(r-1)+'_'+c]!==ci)cls+=' tb';
+    if(c===0||cageOf[r+'_'+(c-1)]!==ci)cls+=' lb';
+    if(c===n-1||cageOf[r+'_'+(c+1)]!==ci)cls+=' rb';
+    if(r===n-1||cageOf[(r+1)+'_'+c]!==ci)cls+=' bb';
+    const L=lbl[r+'_'+c];
+    h+='<td><div class="'+cls+'">'+(L!==undefined?'<span class="cagelbl">'+L+'</span>':'')+
+       '<input id="'+id+'_'+r+'_'+c+'" inputmode="numeric" maxlength="1"></div></td>';
+  }h+='</tr>';}
+  h+='</tbody></table>';
+  h+='<div><button class="check" onclick="checkKen(\''+id+'\')">Check ✓</button> <button class="check ghost" onclick="revealKen(\''+id+'\')">Show</button></div>';
+  h+='<div class="fb" id="'+id+'fb"></div></div>';
+  return h;
+}
+function checkKen(id){const d=KEN[id];let all=true,filled=true;
+  for(let r=0;r<d.n;r++)for(let c=0;c<d.n;c++){const inp=document.getElementById(id+'_'+r+'_'+c);
+    const v=parseInt(inp.value,10);if(inp.value==='')filled=false;
+    if(v===d.sol[r][c])inp.className='ok';else{inp.className='no';all=false;}}
+  const fb=document.getElementById(id+'fb');
+  if(all&&filled){feedback(fb,true,'✔ Cracked it! Rows, columns & cages all work. +'+d.reward+' XP');confetti();addXP(d.reward);}
+  else if(!filled)feedback(fb,false,'','Fill every cell, then check.');
+  else feedback(fb,false,'','Check the cage totals and the 1 to '+d.n+' rule again.');}
+function revealKen(id){const d=KEN[id];for(let r=0;r<d.n;r++)for(let c=0;c<d.n;c++){const inp=document.getElementById(id+'_'+r+'_'+c);if(inp){inp.value=d.sol[r][c];inp.className='';}}}
+
+/* small static grid (display only) */
+function staticGrid(n,br,bc,data){
+  let h='<table class="grid"><tbody>';
+  for(let r=0;r<n;r++){h+='<tr>';for(let c=0;c<n;c++){
+    let cls='cellbox';if(r%br===0)cls+=' tb';if(c%bc===0)cls+=' lb';
+    if((c+1)%bc===0||c===n-1)cls+=' rb';if((r+1)%br===0||r===n-1)cls+=' bb';
+    h+='<td><div class="'+cls+'">'+(data[r][c]||'')+'</div></td>';}h+='</tr>';}
+  h+='</tbody></table>';return h;
+}
+
+/* ================= SLIDES ================= */
+const slides=[
+
+/* 1 title */
+`<div class="frame hero">
+  <span class="tag">MA20203 · Math Puzzles · Lesson 10</span>
+  <div class="emoji">🔍 🔢 🧠</div>
+  <h1>Logic Detectives: Sudoku &amp; KenKen</h1>
+  <p class="muted">Press <span class="kbd">→</span> to begin · Earn ⭐XP for every puzzle you crack</p>
+</div>`,
+
+/* 2 mission */
+`<div class="frame top">
+  <span class="tag">Today's Mission</span>
+  <h1>2 Quests, 1 Superpower: Logic 🧠</h1>
+  <div class="row" style="align-items:stretch">
+    <div class="pill" style="flex:1;min-width:240px"><h2>🔢 Sudoku</h2><p>Fill the grid so every row, column and box holds each number once. It is pure logic, with no maths needed.</p></div>
+    <div class="pill" style="flex:1;min-width:240px"><h2>➕ KenKen</h2><p>Like Sudoku, but the cages give arithmetic clues (+, −, ×, ÷). You use logic <b>and</b> calculation together.</p></div>
+  </div>
+  <div class="note big">Golden rule for both games: if you have to guess, you are missing a clue. Look again! 🔎</div>
+</div>`,
+
+/* 3 what is sudoku */
+`<div class="frame top">
+  <span class="tag">🔢 Quest 1 · Sudoku</span>
+  <h1>What is Sudoku?</h1>
+  <div class="two">
+    <div>
+      <p class="big">Sudoku grew from <b>"Latin squares"</b> studied by the mathematician <b>Leonhard Euler</b> in the 1700s. The modern puzzle became a worldwide hit from <b>Japan</b> in the 1980s. Its name means <i>"single number."</i></p>
+      <div class="note big">The rule is tiny, but the thinking is deep. That is what makes it beautiful. ✨</div>
+    </div>
+    <div class="mid">
+      <div class="pill big" style="text-align:center">Each number appears<br><b>once per row</b><br><b>once per column</b><br><b>once per box</b></div>
+    </div>
+  </div>
+</div>`,
+
+/* 4 rules 4x4 */
+`<div class="frame top">
+  <span class="tag">The rule, on a 4×4</span>
+  <h1>Use 1 to 4 Once in Every Line and Box</h1>
+  <div class="two">
+    <div>
+      <p class="big">We start small. A <b>4×4</b> grid is split into four <b>2×2 boxes</b> (the thick borders).</p>
+      <ul class="big"><li>Each <b>row</b> has 1, 2, 3, 4.</li><li>Each <b>column</b> has 1, 2, 3, 4.</li><li>Each <b>2×2 box</b> has 1, 2, 3, 4.</li></ul>
+    </div>
+    <div class="mid">${staticGrid(4,2,2,[[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]])}<p class="muted">A completed 4×4 Sudoku</p></div>
+  </div>
+</div>`,
+
+/* 5 interactive 4x4 easy */
+`<div class="frame top">
+  <span class="tag">🔢 Your turn · Sudoku 1 (easy)</span>
+  <h1>Fill the 4×4</h1>
+  <div class="two">
+    <div><p class="big">Type 1 to 4 so every row, column and 2×2 box has each number once.</p>
+    <div class="note">Tip: find a row, column or box that is <b>almost full</b>. The missing number is then forced.</div></div>
+    <div class="mid">${sudoku('s1',4,2,2,{'0_0':1,'0_1':2,'0_3':4,'1_1':4,'1_2':1,'2_1':1,'2_2':4,'3_0':4,'3_2':2,'3_3':1},
+      [[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]],20)}</div>
+  </div>
+</div>`,
+
+/* 6 strategies */
+`<div class="frame top">
+  <span class="tag">🧠 Detective toolkit</span>
+  <h1>3 Ways to Find a Number for Sure</h1>
+  <div class="two">
+    <div><ul class="big">
+      <li><b>Last cell:</b> if a line or box has 3 of 4 filled, the 4th number is forced.</li>
+      <li><b>Scanning:</b> a number already in two rows can go in only one place in the third row.</li>
+    </ul></div>
+    <div><ul class="big">
+      <li><b>Only candidate:</b> if a cell can hold just one value (all the others already appear in its row, column or box), write it.</li>
+      <li><b>Pencil marks:</b> write tiny possible numbers in a corner, then cross them out as you rule them out.</li>
+    </ul></div>
+  </div>
+  <div class="note big">Every square you fill should have a <b>reason</b>. Say it out loud! 🗣️</div>
+</div>`,
+
+/* 7 interactive 4x4 medium */
+`<div class="frame top">
+  <span class="tag">🔢 Your turn · Sudoku 2 (medium)</span>
+  <h1>Fewer Clues, Think Harder</h1>
+  <div class="two">
+    <div><p class="big">Only four clues this time. Use scanning and "only candidate" to unlock it step by step.</p>
+    <div class="note">Start where a number is most common on the grid.</div></div>
+    <div class="mid">${sudoku('s2',4,2,2,{'0_1':2,'1_2':1,'2_1':4,'3_2':3},
+      [[1,2,4,3],[4,3,1,2],[3,4,2,1],[2,1,3,4]],30)}</div>
+  </div>
+</div>`,
+
+/* 8 scale up 6x6 */
+`<div class="frame top">
+  <span class="tag">⬆️ Level up · 6×6</span>
+  <h1>Bigger Grid, Same Idea</h1>
+  <div class="two">
+    <div>
+      <p class="big">A <b>6×6</b> grid uses the numbers <b>1 to 6</b> and <b>2×3 boxes</b>. The logic is the same, just with more scanning.</p>
+      <div class="note big">Try the 6×6 puzzle on your worksheet. After that, the famous <b>9×9</b> is only three steps bigger!</div>
+    </div>
+    <div class="mid">${staticGrid(6,2,3,[[1,2,3,4,5,6],[4,5,6,1,2,3],[2,3,1,5,6,4],[5,6,4,2,3,1],[3,1,2,6,4,5],[6,4,5,3,1,2]])}<p class="muted">A completed 6×6 Sudoku</p></div>
+  </div>
+</div>`,
+
+/* 8b sudoku practice */
+`<div class="frame top">
+  <span class="tag">🔢 Practice time · solve together</span>
+  <h1>Sudoku Practice (4×4)</h1>
+  <p class="big" style="margin:.1em 0">Two more grids to try. Race a friend, or solve them as a class!</p>
+  <div class="two" style="align-items:flex-start">
+    <div class="mid"><p class="muted"><b>Puzzle A</b></p>${sudoku('sp1',4,2,2,{'0_1':2,'1_0':3,'2_1':1,'2_3':3,'3_0':4,'3_1':3,'3_3':1},
+      [[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]],20)}</div>
+    <div class="mid"><p class="muted"><b>Puzzle B</b></p>${sudoku('sp2',4,2,2,{'0_2':4,'0_3':3,'1_1':3,'1_2':1,'1_3':2,'2_3':1,'3_0':2},
+      [[1,2,4,3],[4,3,1,2],[3,4,2,1],[2,1,3,4]],20)}</div>
+  </div>
+</div>`,
+
+/* 9 checkpoint */
+`<div class="frame hero">
+  <span class="tag">🏁 Checkpoint</span>
+  <h1>Quest 1 Complete! 🔢✅</h1>
+  <p class="big">You solved Sudoku with logic alone: the last cell, scanning, the only candidate, and pencil marks.</p>
+  <p class="big">⏸️ Quick stretch. Next up is <b>KenKen</b>, which is Sudoku with a maths twist! ➕✖️</p>
+  <div class="badge">🎖️</div>
+</div>`,
+
+/* 10 what is kenken */
+`<div class="frame top">
+  <span class="tag">➕ Quest 2 · KenKen</span>
+  <h1>What is KenKen?</h1>
+  <div class="two">
+    <div>
+      <p class="big">KenKen was invented in <b>2004</b> by a Japanese maths teacher, <b>Tetsuya Miyamoto</b>, to help students <i>enjoy</i> practising arithmetic. "Ken" means <b>cleverness</b>.</p>
+      <div class="note big">It mixes Sudoku's logic with real calculation. It is perfect brain training! 🧠➕</div>
+    </div>
+    <div class="mid">${staticGrid(3,3,3,[[2,3,1],[3,1,2],[1,2,3]])}<p class="muted">A completed 3×3 (every row and column holds 1 to 3)</p></div>
+  </div>
+</div>`,
+
+/* 11 kenken rules */
+`<div class="frame top">
+  <span class="tag">The KenKen rules · 3 things</span>
+  <h1>Cages, Targets and Operations</h1>
+  <div class="two">
+    <div><ol class="steps big">
+      <li><b>Fill 1 to n</b> in every row and column, once each. It is like Sudoku, but with <b>no boxes</b>.</li>
+      <li>The bold outlines are <b>cages</b>. Each cage has a small label: a <b>target number</b> and an <b>operation</b> (+, −, ×, ÷).</li>
+      <li>The numbers inside a cage must combine, using that operation, to make the target.</li>
+    </ol></div>
+    <div class="mid">
+      ${staticGrid(3,3,3,[['5+','','1'],['','',''],['','','']])}
+      <p class="muted" style="max-width:240px;text-align:center">The label sits in the <b>top-left</b> cell of its cage. "5+" means the cage's numbers add up to 5.</p>
+    </div>
+  </div>
+</div>`,
+
+/* 12 operations detail */
+`<div class="frame top">
+  <span class="tag">📖 Read the clues · operations</span>
+  <h1>What Each Symbol Means (using 1 to 4)</h1>
+  <div class="two">
+    <div>
+      <div class="note big" style="margin:.25em 0"><b>+ &nbsp;add:</b> "5+" means numbers that <b>add</b> to 5, for example 1+4 or 2+3.</div>
+      <div class="note big" style="margin:.25em 0"><b>× &nbsp;multiply:</b> "6×" means numbers that <b>multiply</b> to 6, for example 2×3.</div>
+    </div>
+    <div>
+      <div class="note big" style="margin:.25em 0"><b>− &nbsp;subtract (2 cells):</b> "1−" means the two numbers <b>differ</b> by 1, for example (1,2), (2,3) or (3,4).</div>
+      <div class="note big" style="margin:.25em 0"><b>÷ &nbsp;divide (2 cells):</b> "2÷" means one number is <b>double</b> the other, for example (1,2) or (2,4).</div>
+    </div>
+  </div>
+  <div class="note big" style="border-color:var(--green)"><b>Key habit:</b> for every cage, first <b>list all the number pairs</b> that fit the clue. Then the row and column rule tells you which pair, and which order, is correct. 📝</div>
+</div>`,
+
+/* 13 worked part 1 */
+`<div class="frame top">
+  <span class="tag">🔎 Worked example (3×3) · Part 1</span>
+  <h1>Turn Clues into Pairs</h1>
+  <div class="two">
+    <div><ol class="steps big">
+      <li>The single cell in the top-right is <b>1</b>, so that cell is <b>1</b>.</li>
+      <li>The <b>5+</b> cage (top-left pair): which two of 1, 2, 3 add to 5? Only <b>2 and 3</b>.</li>
+      <li>The <b>×3</b> cage (left column): which two multiply to 3? Only <b>1 and 3</b>.</li>
+      <li>Column 1 cannot have two 3s, so the top-left cell must be <b>2</b>, and its partner is <b>3</b>.</li>
+    </ol></div>
+    <div class="mid">${staticGrid(3,3,3,[[2,3,1],[3,'',''],['','','']])}
+      <p class="muted">Row 1 is done: 2, 3, 1</p></div>
+  </div>
+</div>`,
+
+/* 14 worked part 2 */
+`<div class="frame top">
+  <span class="tag">🔎 Worked example (3×3) · Part 2</span>
+  <h1>Finish With the Row/Column Rule</h1>
+  <div class="two">
+    <div><ol class="steps big">
+      <li>The bottom-right cage is <b>5+</b>, which is 2+3. So the bottom-left cell is the leftover number, <b>1</b>.</li>
+      <li>The ×3 pair was 1 and 3. Since the bottom-left is 1, the middle-left is <b>3</b>.</li>
+      <li>Column 2 already has 3 and 2, so the middle cell is <b>1</b>. The <b>1−</b> pair is 1 and 2, which works.</li>
+      <li>Fill the last cells so every row and column has 1, 2, 3.</li>
+    </ol></div>
+    <div class="mid">${staticGrid(3,3,3,[[2,3,1],[3,1,2],[1,2,3]])}
+      <p class="muted">Solved! Every clue and every line works.</p></div>
+  </div>
+</div>`,
+
+/* 15 interactive 3x3 kenken #1 */
+`<div class="frame top">
+  <span class="tag">➕ Your turn · KenKen 1 (3×3)</span>
+  <h1>Now You Try the Same One</h1>
+  <div class="two">
+    <div><p class="big">Fill 1 to 3 in every row and column so all cage clues are true. Follow the steps you just saw!</p>
+    <div class="note">Best order: start with the single cell, then the × cage, then the 5+ pairs, then use the row and column rule.</div></div>
+    <div class="mid">${kenken('k1',3,[
+      ['+',5,[[0,0],[0,1]]],['',1,[[0,2]]],['x',3,[[1,0],[2,0]]],
+      ['-',1,[[1,1],[1,2]]],['+',5,[[2,1],[2,2]]]
+    ],[[2,3,1],[3,1,2],[1,2,3]],20)}</div>
+  </div>
+</div>`,
+
+/* 16 interactive 3x3 kenken #2 */
+`<div class="frame top">
+  <span class="tag">➕ Your turn · KenKen 2 (3×3)</span>
+  <h1>A Fresh 3×3</h1>
+  <div class="two">
+    <div><p class="big">Different cages this time. List the pairs first!</p>
+    <ul><li>The single cell <b>2</b> is a free number.</li><li><b>6×</b> means 2×3.</li><li><b>2−</b> means the two differ by 2, so 1 and 3.</li></ul></div>
+    <div class="mid">${kenken('k1b',3,[
+      ['-',2,[[0,0],[0,1]]],['',2,[[0,2]]],
+      ['+',3,[[1,0],[2,0]]],['x',6,[[1,1],[1,2]]],
+      ['+',4,[[2,1],[2,2]]]
+    ],[[3,1,2],[1,2,3],[2,3,1]],30)}</div>
+  </div>
+</div>`,
+
+/* 17 kenken strategy */
+`<div class="frame top">
+  <span class="tag">🧠 KenKen tactics</span>
+  <h1>How the Pros Attack a Puzzle</h1>
+  <div class="two">
+    <div><ul class="big">
+      <li>Do the <b>single-cell cages first</b>. They are free numbers.</li>
+      <li><b>List every pair</b> that makes each target (write them lightly).</li>
+      <li>The <b>−</b> and <b>÷</b> cages have the fewest options, so do them early.</li>
+    </ul></div>
+    <div><ul class="big">
+      <li>Use the <b>row and column rule</b> to choose which pair and order fits.</li>
+      <li>A number in a cage cannot repeat in the same row or column.</li>
+      <li>Cross out possibilities as you place numbers.</li>
+    </ul></div>
+  </div>
+  <div class="note big">Arithmetic narrows the choices, and logic places them. Never guess, always eliminate! ⚙️</div>
+</div>`,
+
+/* 18 interactive 4x4 kenken #1 */
+`<div class="frame top">
+  <span class="tag">➕ Your turn · KenKen 3 (4×4)</span>
+  <h1>Step Up to 4×4</h1>
+  <div class="two">
+    <div><p class="big">Fill 1 to 4 in every row and column. Make every cage hit its target.</p>
+    <div class="note"><b>6×</b> in 1 to 4 can only be 2×3. Each <b>1−</b> pair differs by 1. Start there!</div></div>
+    <div class="mid">${kenken('k2',4,[
+      ['+',3,[[0,0],[0,1]]],['-',1,[[0,2],[0,3]]],
+      ['x',6,[[1,0],[2,0]]],['-',1,[[1,1],[1,2]]],['+',3,[[1,3],[2,3]]],
+      ['x',4,[[2,1],[2,2]]],['+',5,[[3,0],[3,1]]],['-',1,[[3,2],[3,3]]]
+    ],[[1,2,3,4],[2,3,4,1],[3,4,1,2],[4,1,2,3]],40)}</div>
+  </div>
+</div>`,
+
+/* 19 interactive 4x4 kenken #2 */
+`<div class="frame top">
+  <span class="tag">➕ Your turn · KenKen 4 (4×4) · boss</span>
+  <h1>The Boss Puzzle</h1>
+  <div class="two">
+    <div><p class="big">Two single-cell clues get you started. Then list the pairs for the rest.</p>
+    <div class="note"><b>8×</b> means 2×4. &nbsp;<b>6×</b> means 2×3. &nbsp;<b>7+</b> means 3+4.</div></div>
+    <div class="mid">${kenken('k3',4,[
+      ['',1,[[0,0]]],['x',6,[[0,1],[0,2]]],['-',2,[[0,3],[1,3]]],
+      ['+',7,[[1,0],[1,1]]],['',1,[[1,2]]],
+      ['x',8,[[2,0],[3,0]]],['+',4,[[2,1],[3,1]]],['-',1,[[2,2],[2,3]]],
+      ['+',3,[[3,2],[3,3]]]
+    ],[[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]],60)}</div>
+  </div>
+</div>`,
+
+/* 19b kenken practice 3x3 */
+`<div class="frame top">
+  <span class="tag">➕ Practice time · 3×3</span>
+  <h1>KenKen Practice (3×3)</h1>
+  <p class="big" style="margin:.1em 0">Two more 3×3 puzzles. List the pairs first, then use the row and column rule!</p>
+  <div class="two" style="align-items:flex-start">
+    <div class="mid"><p class="muted"><b>Puzzle A</b></p>${kenken('kp1',3,[
+      ['+',5,[[0,0],[1,0]]],['',1,[[2,0]]],['-',2,[[0,1],[0,2]]],['x',6,[[1,1],[2,1]]],['+',3,[[1,2],[2,2]]]
+    ],[[2,1,3],[3,2,1],[1,3,2]],20)}</div>
+    <div class="mid"><p class="muted"><b>Puzzle B</b></p>${kenken('kp2',3,[
+      ['x',2,[[0,0],[1,0]]],['-',1,[[0,1],[0,2]]],['',1,[[1,1]]],['+',4,[[1,2],[2,2]]],['+',5,[[2,0],[2,1]]]
+    ],[[1,3,2],[2,1,3],[3,2,1]],20)}</div>
+  </div>
+</div>`,
+
+/* 19c kenken practice 4x4 */
+`<div class="frame top">
+  <span class="tag">➕ Practice time · 4×4</span>
+  <h1>KenKen Practice (4×4)</h1>
+  <p class="big" style="margin:.1em 0">Two more 4×4 puzzles for a real challenge. Start with the − cages.</p>
+  <div class="two" style="align-items:flex-start">
+    <div class="mid"><p class="muted"><b>Puzzle A</b></p>${kenken('kp3',4,[
+      ['-',1,[[0,0],[0,1]]],['+',3,[[0,2],[0,3]]],['x',4,[[1,0],[2,0]]],['-',2,[[1,1],[1,2]]],
+      ['+',5,[[1,3],[2,3]]],['x',3,[[2,1],[2,2]]],['+',5,[[3,0],[3,1]]],['-',3,[[3,2],[3,3]]]
+    ],[[3,4,2,1],[1,2,4,3],[4,1,3,2],[2,3,1,4]],40)}</div>
+    <div class="mid"><p class="muted"><b>Puzzle B</b></p>${kenken('kp4',4,[
+      ['+',5,[[0,0],[0,1]]],['x',4,[[0,2],[0,3]]],['-',3,[[1,0],[1,1]]],['+',5,[[1,2],[1,3]]],
+      ['x',3,[[2,0],[3,0]]],['-',1,[[2,1],[2,2]]],['+',6,[[2,3],[3,3]]],['+',5,[[3,1],[3,2]]]
+    ],[[2,3,4,1],[4,1,2,3],[1,2,3,4],[3,4,1,2]],40)}</div>
+  </div>
+</div>`,
+
+/* 20 create own */
+`<div class="frame hero">
+  <span class="tag">🎨 Create · Bonus XP</span>
+  <h1>Design Your Own Puzzle</h1>
+  <p class="big">On the worksheet, make a <b>4×4 Sudoku</b> by starting from a full grid and hiding some cells. Or invent a <b>3×3 KenKen</b> with your own cages.</p>
+  <p class="big">Swap with a friend and time each other! ⏱️</p>
+  <div class="emoji">🔢 ✏️ ➕</div>
+</div>`,
+
+/* 17 wrap up */
+`<div class="frame top">
+  <span class="tag">🌟 Wrap up</span>
+  <h1>What We Mastered Today</h1>
+  <div class="row" style="align-items:stretch">
+    <div class="pill" style="flex:1;min-width:240px"><h2>🔢 Sudoku</h2><p>Use 1 to n once per row, column and box. Tools: last cell, scanning, only candidate, and pencil marks.</p></div>
+    <div class="pill" style="flex:1;min-width:240px"><h2>➕ KenKen</h2><p>Use 1 to n per row and column, plus cage arithmetic (+, −, ×, ÷). You combine calculation with logic.</p></div>
+  </div>
+  <div class="note big">Reflection: <b>which clue unlocked the whole puzzle for you?</b> 🔑</div>
+</div>`,
+
+/* 18 finish */
+`<div class="frame hero">
+  <span class="tag">🎉 Mission complete</span>
+  <h1>Logic Detective: Rank Up! 🕵️</h1>
+  <div class="badge">🏅</div>
+  <p class="big">Your XP today: <b id="finalxp">0</b> ⭐</p>
+  <p class="big">Homework: finish the 6×6 Sudoku and both KenKen puzzles on the worksheet, and bring one puzzle that you made.</p>
+  <p class="muted">Great thinking! Press <span class="kbd">←</span> to review any slide.</p>
+</div>`
+];
+
+/* ---------- engine ---------- */
+const stage=document.getElementById('stage');
+const titles=["Title","Mission","What is Sudoku","4×4 rules","Sudoku 1","Strategies","Sudoku 2","6×6","Sudoku Practice","Checkpoint","What is KenKen","KenKen rules","Operations","Worked 1","Worked 2","KenKen 1","KenKen 2","Tactics","KenKen 3","KenKen 4","KenKen Practice 3×3","KenKen Practice 4×4","Create","Wrap up","Finish"];
+slides.forEach(h=>{const d=document.createElement('div');d.className='slide';d.innerHTML=h;stage.appendChild(d);});
+let cur=0;const N=slides.length;
+function show(i){document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active'));
+  stage.children[i].classList.add('active');
+  document.getElementById('cnt').textContent=(i+1)+' / '+N;
+  document.getElementById('titlemini').textContent=titles[i]||'';
+  document.getElementById('prog').style.width=((i+1)/N*100)+'%';
+  if(i===N-1){const f=document.getElementById('finalxp');if(f)f.textContent=XP;}
+  stage.children[i].scrollTop=0;}
+function go(d){cur=Math.max(0,Math.min(N-1,cur+d));show(cur);}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='PageDown')go(1);
+ else if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1);
+ else if(e.key==='Home'){cur=0;show(0);}else if(e.key==='End'){cur=N-1;show(N-1);}});
+show(0);
+</script>
+</body>
+</html>
